@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Playlist Reverser</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;700&display=swap');
+
+```
+:root {
+  --red: #ff2d2d;
+  --orange: #ff6b00;
+  --green: #00ff88;
+  --bg: #080808;
+  --surface: #0d0d0d;
+  --border: #1c1c1c;
+  --muted: #444;
+  --text: #e8e8e8;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  background-image:
+    repeating-linear-gradient(0deg,transparent,transparent 39px,#111 39px,#111 40px),
+    repeating-linear-gradient(90deg,transparent,transparent 39px,#111 39px,#111 40px);
+  font-family: 'IBM Plex Mono', monospace;
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 16px 80px;
+}
+
+.header { text-align: center; margin-bottom: 44px; }
+
+.title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(56px, 13vw, 100px);
+  letter-spacing: 8px;
+  line-height: 1;
+  background: linear-gradient(135deg, var(--red) 0%, var(--orange) 50%, var(--red) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 28px rgba(255,45,45,0.2));
+}
+
+.subtitle {
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: #333;
+  text-transform: uppercase;
+  margin-top: 8px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 24px 24px 24px 30px;
+  width: 100%;
+  max-width: 620px;
+  margin-bottom: 12px;
+  position: relative;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px; height: 100%;
+  background: linear-gradient(180deg, var(--red), var(--orange));
+}
+
+.step-label {
+  font-size: 9px;
+  letter-spacing: 4px;
+  color: var(--red);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+h2 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 24px;
+  letter-spacing: 3px;
+  margin-bottom: 12px;
+}
+
+p { font-size: 11px; line-height: 1.9; color: #555; margin-bottom: 12px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid var(--red);
+  color: var(--red);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 11px 20px;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-top: 12px;
+}
+
+.btn:hover { background: var(--red); color: #000; }
+.btn:disabled { border-color: #222; color: #333; cursor: not-allowed; background: transparent; }
+.btn.orange { border-color: var(--orange); color: var(--orange); }
+.btn.orange:hover { background: var(--orange); color: #000; }
+.btn.green { border-color: var(--green); color: var(--green); }
+.btn.green:hover { background: var(--green); color: #000; }
+
+#signin-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  border: none;
+  border-radius: 2px;
+  padding: 10px 20px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #333;
+  cursor: pointer;
+  margin-top: 16px;
+  letter-spacing: 1px;
+}
+
+#signin-btn img { width: 20px; height: 20px; }
+#signin-btn:hover { background: #f0f0f0; }
+
+.user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0,255,136,0.05);
+  border: 1px solid rgba(0,255,136,0.2);
+  padding: 6px 12px;
+  font-size: 11px;
+  color: var(--green);
+  margin-top: 12px;
+}
+
+.user-pill img { width: 20px; height: 20px; border-radius: 50%; }
+
+.playlist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.pl-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: #060606;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.pl-item:hover { border-color: var(--orange); }
+.pl-item.selected { border-color: var(--red); background: rgba(255,45,45,0.04); }
+.pl-thumb { width: 44px; height: 33px; object-fit: cover; background: var(--border); flex-shrink: 0; }
+.pl-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-count { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.pl-dot { color: #333; font-size: 14px; flex-shrink: 0; }
+.pl-item.selected .pl-dot { color: var(--red); }
+
+.info-box {
+  background: rgba(255,107,0,0.03);
+  border: 1px solid rgba(255,107,0,0.2);
+  padding: 10px 12px;
+  font-size: 11px;
+  color: var(--orange);
+  line-height: 1.9;
+  margin-top: 12px;
+}
+
+.status {
+  font-size: 11px;
+  margin-top: 10px;
+  min-height: 18px;
+  color: var(--orange);
+  letter-spacing: 1px;
+}
+
+.status.ok { color: var(--green); }
+.status.err { color: var(--red); }
+
+.progress-wrap {
+  margin-top: 12px;
+  background: #060606;
+  border: 1px solid var(--border);
+  height: 3px;
+}
+
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--red), var(--orange));
+  width: 0%;
+  transition: width 0.3s ease;
+}
+
+.log-box {
+  background: #040404;
+  border: 1px solid #161616;
+  padding: 12px;
+  font-size: 10px;
+  line-height: 2.1;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 12px;
+  word-break: break-all;
+}
+
+.log-ok { color: var(--green); display: block; }
+.log-err { color: var(--red); display: block; }
+.log-info { color: var(--orange); display: block; }
+.log-muted { color: #2a2a2a; display: block; }
+.log-def { color: #444; display: block; }
+
+.done-banner {
+  text-align: center;
+  padding: 20px;
+  border: 1px solid var(--green);
+  background: rgba(0,255,136,0.03);
+  margin-top: 12px;
+}
+
+.done-big {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 40px;
+  letter-spacing: 4px;
+  color: var(--green);
+}
+
+.hidden { display: none !important; }
+
+.spinner {
+  display: inline-block;
+  width: 10px; height: 10px;
+  border: 1.5px solid #333;
+  border-top-color: var(--red);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+::-webkit-scrollbar { width: 3px; }
+::-webkit-scrollbar-thumb { background: #1e1e1e; }
+```
+
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="title">PLAYLIST<br>REVERSER</div>
+    <div class="subtitle">YouTube · Flip Video Order</div>
+  </div>
+
+  <!-- STEP 1: Sign in -->
+
+  <div class="card" id="card-auth">
+    <div class="step-label">Step 01</div>
+    <h2>SIGN IN</h2>
+    <p>Sign in with the Google account that owns the playlist you want to reverse.</p>
+    <button id="signin-btn">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" />
+      SIGN IN WITH GOOGLE
+    </button>
+    <div id="user-info" class="hidden"></div>
+    <div id="auth-status" class="status"></div>
+  </div>
+
+  <!-- STEP 2: Pick playlist -->
+
+  <div class="card hidden" id="card-pick">
+    <div class="step-label">Step 02</div>
+    <h2>SELECT PLAYLIST</h2>
+    <p>Choose which playlist to reverse the video order of.</p>
+    <div class="playlist-list" id="playlist-list"></div>
+    <button class="btn orange hidden" id="btn-confirm">→ USE THIS PLAYLIST</button>
+    <div id="pick-status" class="status"></div>
+  </div>
+
+  <!-- STEP 3: Reverse -->
+
+  <div class="card hidden" id="card-execute">
+    <div class="step-label">Step 03</div>
+    <h2>REVERSE ORDER</h2>
+    <div class="info-box" id="preview-info"></div>
+    <p style="margin-top:12px">Calls <code style="color:var(--orange)">playlistItems.update</code> per video with a short delay to stay under API quota.</p>
+    <button class="btn green" id="btn-run">⟳ REVERSE NOW</button>
+    <div id="run-status" class="status"></div>
+    <div class="progress-wrap hidden" id="progress-wrap">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+    <div class="log-box hidden" id="log-box"></div>
+    <div class="done-banner hidden" id="done-banner">
+      <div class="done-big">DONE</div>
+      <p style="color:#555;margin-top:8px">Refresh YouTube to confirm the new order.</p>
+    </div>
+  </div>
+
+  <!-- Google Identity Services -->
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <script>
+    const CLIENT_ID = "694462887869-vrn1g7vjtbag4fr3a2t5r3dbf4fg568m.apps.googleusercontent.com";
+    const SCOPES = "https://www.googleapis.com/auth/youtube";
+
+    let accessToken = "";
+    let tokenClient;
+    let selectedPlaylist = null;
+    let allItems = [];
+
+    const $ = id => document.getElementById(id);
+
+    function setStatus(id, msg, type = "") {
+      const el = $(id);
+      el.textContent = msg;
+      el.className = "status" + (type ? " " + type : "");
+    }
+
+    // Init Google Identity
+    window.addEventListener("load", () => {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        callback: onTokenReceived,
+      });
+    });
+
+    $("signin-btn").addEventListener("click", () => {
+      setStatus("auth-status", "Opening Google sign-in...");
+      tokenClient.requestAccessToken();
+    });
+
+    async function onTokenReceived(resp) {
+      if (resp.error) {
+        setStatus("auth-status", "✗ " + resp.error, "err");
+        return;
+      }
+      accessToken = resp.access_token;
+      setStatus("auth-status", "Loading your playlists...");
+
+      try {
+        // Get user info
+        const uRes = await ytGet("https://www.googleapis.com/oauth2/v2/userinfo");
+        $("user-info").innerHTML = `
+          <div class="user-pill">
+            <img src="${uRes.picture}" alt="">
+            ${uRes.name}
+          </div>
+        `;
+        $("user-info").classList.remove("hidden");
+        $("signin-btn").classList.add("hidden");
+
+        // Load playlists
+        const playlists = await fetchAll("https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=50");
+        setStatus("auth-status", `✓ Signed in · ${playlists.length} playlist${playlists.length !== 1 ? "s" : ""} found`, "ok");
+        renderPlaylists(playlists);
+        $("card-pick").classList.remove("hidden");
+      } catch (e) {
+        setStatus("auth-status", "✗ " + e.message, "err");
+      }
+    }
+
+    async function ytGet(url) {
+      const res = await fetch(url, { headers: { Authorization: "Bearer " + accessToken } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "HTTP " + res.status);
+      return data;
+    }
+
+    async function fetchAll(baseUrl) {
+      let items = [], pageToken = "";
+      do {
+        const url = baseUrl + (pageToken ? "&pageToken=" + pageToken : "");
+        const data = await ytGet(url);
+        items.push(...(data.items || []));
+        pageToken = data.nextPageToken || "";
+      } while (pageToken);
+      return items;
+    }
+
+    function renderPlaylists(list) {
+      const c = $("playlist-list");
+      c.innerHTML = "";
+      if (!list.length) {
+        c.innerHTML = '<div style="color:#444;font-size:11px;padding:10px">No playlists found on this account.</div>';
+        return;
+      }
+      list.forEach(pl => {
+        const thumb = pl.snippet.thumbnails?.default?.url || "";
+        const div = document.createElement("div");
+        div.className = "pl-item";
+        div.innerHTML = `
+          ${thumb ? `<img class="pl-thumb" src="${thumb}" alt="">` : '<div class="pl-thumb"></div>'}
+          <div style="flex:1;overflow:hidden">
+            <div class="pl-name">${esc(pl.snippet.title)}</div>
+            <div class="pl-count">${pl.contentDetails.itemCount} videos</div>
+          </div>
+          <div class="pl-dot">○</div>
+        `;
+        div.addEventListener("click", () => {
+          document.querySelectorAll(".pl-item").forEach(d => {
+            d.classList.remove("selected");
+            d.querySelector(".pl-dot").textContent = "○";
+          });
+          div.classList.add("selected");
+          div.querySelector(".pl-dot").textContent = "●";
+          selectedPlaylist = pl;
+          $("btn-confirm").classList.remove("hidden");
+        });
+        c.appendChild(div);
+      });
+    }
+
+    $("btn-confirm").addEventListener("click", async () => {
+      if (!selectedPlaylist) return;
+      const btn = $("btn-confirm");
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> LOADING...';
+      setStatus("pick-status", "Fetching videos...");
+      try {
+        allItems = await fetchAll(
+          "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=" +
+          selectedPlaylist.id + "&maxResults=50"
+        );
+        $("preview-info").innerHTML =
+          `<strong>${esc(selectedPlaylist.snippet.title)}</strong><br>` +
+          `${allItems.length} videos · Est. ~${Math.ceil(allItems.length * 0.7)}s`;
+        setStatus("pick-status", `✓ ${allItems.length} videos loaded`, "ok");
+        $("card-execute").classList.remove("hidden");
+        btn.innerHTML = "✓ SELECTED";
+      } catch (e) {
+        setStatus("pick-status", "✗ " + e.message, "err");
+        btn.disabled = false;
+        btn.innerHTML = "→ USE THIS PLAYLIST";
+      }
+    });
+
+    $("btn-run").addEventListener("click", async () => {
+      if (!allItems.length) return;
+      const btn = $("btn-run");
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> REVERSING...';
+      $("progress-wrap").classList.remove("hidden");
+      $("log-box").classList.remove("hidden");
+
+      const reversed = [...allItems].reverse();
+      let ok = 0, fail = 0;
+      addLog("Reversing " + reversed.length + " videos...", "info");
+
+      for (let i = 0; i < reversed.length; i++) {
+        const item = reversed[i];
+        try {
+          const res = await fetch(
+            "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet",
+            {
+              method: "PUT",
+              headers: {
+                Authorization: "Bearer " + accessToken,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                id: item.id,
+                snippet: {
+                  playlistId: item.snippet.playlistId,
+                  resourceId: item.snippet.resourceId,
+                  position: i
+                }
+              })
+            }
+          );
+          if (!res.ok) {
+            const d = await res.json().catch(() => ({}));
+            throw new Error(d?.error?.message || "HTTP " + res.status);
+          }
+          ok++;
+          addLog(`[${i+1}/${reversed.length}] ✓ pos ${i} ← ${esc(item.snippet.title.slice(0,42))}`, "ok");
+        } catch (e) {
+          fail++;
+          addLog(`[${i+1}/${reversed.length}] ✗ ${esc(item.snippet.title.slice(0,28))} — ${e.message}`, "err");
+        }
+        $("progress-bar").style.width = ((i+1)/reversed.length*100) + "%";
+        setStatus("run-status", `${i+1} / ${reversed.length} updated...`);
+        await new Promise(r => setTimeout(r, 680));
+      }
+
+      addLog("─────────────────────", "muted");
+      addLog(`Done. ${ok} updated, ${fail} failed.`, fail > 0 ? "err" : "ok");
+      setStatus("run-status", fail > 0 ? `⚠ ${ok} ok, ${fail} failed` : `✓ All ${ok} reversed!`, fail > 0 ? "err" : "ok");
+      $("done-banner").classList.remove("hidden");
+      btn.innerHTML = "✓ COMPLETE";
+    });
+
+    function addLog(msg, type = "def") {
+      const box = $("log-box");
+      const span = document.createElement("span");
+      span.className = "log-" + type;
+      span.textContent = "> " + msg;
+      box.appendChild(span);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+  </script>
+
+</body>
+</html>
