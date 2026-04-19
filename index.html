@@ -118,7 +118,7 @@ p { font-size: 11px; line-height: 1.9; color: #555; margin-bottom: 12px; }
 .btn.green:hover { background: var(--green); color: #000; }
 
 #signin-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
   background: #fff;
@@ -136,6 +136,7 @@ p { font-size: 11px; line-height: 1.9; color: #555; margin-bottom: 12px; }
 
 #signin-btn img { width: 20px; height: 20px; }
 #signin-btn:hover { background: #f0f0f0; }
+#signin-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .user-pill {
   display: inline-flex;
@@ -278,9 +279,9 @@ p { font-size: 11px; line-height: 1.9; color: #555; margin-bottom: 12px; }
     <div class="step-label">Step 01</div>
     <h2>SIGN IN</h2>
     <p>Sign in with the Google account that owns the playlist you want to reverse.</p>
-    <button id="signin-btn">
+    <button id="signin-btn" disabled>
       <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" />
-      SIGN IN WITH GOOGLE
+      <span id="signin-label">LOADING...</span>
     </button>
     <div id="user-info" class="hidden"></div>
     <div id="auth-status" class="status"></div>
@@ -316,16 +317,14 @@ p { font-size: 11px; line-height: 1.9; color: #555; margin-bottom: 12px; }
     </div>
   </div>
 
-  <!-- Google Identity Services -->
-
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://accounts.google.com/gsi/client"></script>
 
   <script>
     const CLIENT_ID = "694462887869-vrn1g7vjtbag4fr3a2t5r3dbf4fg568m.apps.googleusercontent.com";
-    const SCOPES = "https://www.googleapis.com/auth/youtube";
+    const SCOPES = "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/userinfo.profile";
 
     let accessToken = "";
-    let tokenClient;
+    let tokenClient = null;
     let selectedPlaylist = null;
     let allItems = [];
 
@@ -337,52 +336,80 @@ p { font-size: 11px; line-height: 1.9; color: #555; margin-bottom: 12px; }
       el.className = "status" + (type ? " " + type : "");
     }
 
-    // Init Google Identity
-    window.addEventListener("load", () => {
+    // Wait for GIS to be ready
+    function initGIS() {
+      if (typeof google === "undefined" || !google.accounts) {
+        setTimeout(initGIS, 100);
+        return;
+      }
       tokenClient = google.accounts.oauth2.initTokenClient({
         client_id: CLIENT_ID,
         scope: SCOPES,
         callback: onTokenReceived,
       });
-    });
+      $("signin-btn").disabled = false;
+      $("signin-label").textContent = "SIGN IN WITH GOOGLE";
+    }
+
+    window.addEventListener("load", () => setTimeout(initGIS, 200));
 
     $("signin-btn").addEventListener("click", () => {
+      if (!tokenClient) {
+        setStatus("auth-status", "Still loading, try again in a second...");
+        return;
+      }
+      $("signin-btn").disabled = true;
       setStatus("auth-status", "Opening Google sign-in...");
-      tokenClient.requestAccessToken();
+      tokenClient.requestAccessToken({ prompt: "consent" });
     });
 
     async function onTokenReceived(resp) {
       if (resp.error) {
-        setStatus("auth-status", "✗ " + resp.error, "err");
+        setStatus("auth-status", "✗ " + (resp.error_description || resp.error), "err");
+        $("signin-btn").disabled = false;
         return;
       }
+
       accessToken = resp.access_token;
-      setStatus("auth-status", "Loading your playlists...");
+      setStatus("auth-status", "Signed in. Loading playlists...");
 
       try {
-        // Get user info
+        // Get user profile
         const uRes = await ytGet("https://www.googleapis.com/oauth2/v2/userinfo");
         $("user-info").innerHTML = `
           <div class="user-pill">
-            <img src="${uRes.picture}" alt="">
-            ${uRes.name}
+            ${uRes.picture ? `<img src="${uRes.picture}" alt="">` : ""}
+            ${esc(uRes.name || uRes.email || "Signed in")}
           </div>
         `;
         $("user-info").classList.remove("hidden");
         $("signin-btn").classList.add("hidden");
 
         // Load playlists
-        const playlists = await fetchAll("https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=50");
-        setStatus("auth-status", `✓ Signed in · ${playlists.length} playlist${playlists.length !== 1 ? "s" : ""} found`, "ok");
+        const playlists = await fetchAll(
+          "https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=50"
+        );
+
+        if (!playlists.length) {
+          setStatus("auth-status", "No playlists found on this account.", "err");
+          return;
+        }
+
+        setStatus("auth-status", `✓ ${playlists.length} playlist${playlists.length !== 1 ? "s" : ""} found`, "ok");
         renderPlaylists(playlists);
         $("card-pick").classList.remove("hidden");
+
       } catch (e) {
         setStatus("auth-status", "✗ " + e.message, "err");
+        $("signin-btn").disabled = false;
+        $("signin-btn").classList.remove("hidden");
       }
     }
 
     async function ytGet(url) {
-      const res = await fetch(url, { headers: { Authorization: "Bearer " + accessToken } });
+      const res = await fetch(url, {
+        headers: { Authorization: "Bearer " + accessToken }
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message || "HTTP " + res.status);
       return data;
@@ -402,10 +429,6 @@ p { font-size: 11px; line-height: 1.9; color: #555; margin-bottom: 12px; }
     function renderPlaylists(list) {
       const c = $("playlist-list");
       c.innerHTML = "";
-      if (!list.length) {
-        c.innerHTML = '<div style="color:#444;font-size:11px;padding:10px">No playlists found on this account.</div>';
-        return;
-      }
       list.forEach(pl => {
         const thumb = pl.snippet.thumbnails?.default?.url || "";
         const div = document.createElement("div");
@@ -494,13 +517,14 @@ p { font-size: 11px; line-height: 1.9; color: #555; margin-bottom: 12px; }
             throw new Error(d?.error?.message || "HTTP " + res.status);
           }
           ok++;
-          addLog(`[${i+1}/${reversed.length}] ✓ pos ${i} ← ${esc(item.snippet.title.slice(0,42))}`, "ok");
+          addLog(`[${i+1}/${reversed.length}] ✓ pos ${i} ← ${esc(item.snippet.title.slice(0, 42))}`, "ok");
         } catch (e) {
           fail++;
-          addLog(`[${i+1}/${reversed.length}] ✗ ${esc(item.snippet.title.slice(0,28))} — ${e.message}`, "err");
+          addLog(`[${i+1}/${reversed.length}] ✗ ${esc(item.snippet.title.slice(0, 28))} — ${e.message}`, "err");
         }
-        $("progress-bar").style.width = ((i+1)/reversed.length*100) + "%";
-        setStatus("run-status", `${i+1} / ${reversed.length} updated...`);
+
+        $("progress-bar").style.width = ((i + 1) / reversed.length * 100) + "%";
+        setStatus("run-status", `${i + 1} / ${reversed.length} updated...`);
         await new Promise(r => setTimeout(r, 680));
       }
 
@@ -521,7 +545,10 @@ p { font-size: 11px; line-height: 1.9; color: #555; margin-bottom: 12px; }
     }
 
     function esc(s) {
-      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
     }
   </script>
 
